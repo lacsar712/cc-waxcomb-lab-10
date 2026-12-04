@@ -48,3 +48,30 @@ th, td { border-bottom: 1px solid var(--line); padding: 8px; text-align: left; f
   .wax-main { padding: 14px 10px 20px; }
   .wax-bottom { justify-content: flex-start; overflow-x: auto; }
 }
+
+/* waxcomb-10 · 封签回改链：封存集合表 / 双轨账册 / 灌装旁灯 */
+.sealed-table { font-size: .88rem; }
+.sealed-table th { background: #f7ecd0; }
+.refuse-cell { max-width: 300px; }
+.refuse-cell .chip { white-space: normal; line-height: 1.4; margin-right: 0; }
+.btn-revert { background: var(--danger); color: #fff; border: none; padding: 6px 12px;
+  border-radius: 8px; cursor: pointer; font-size: .85rem; white-space: nowrap; }
+.btn-revert:hover:not(:disabled) { background: #933c22; }
+.btn-revert:disabled { background: #cdbfa6; color: #f6efe2; cursor: not-allowed; }
+#btn-refresh-track, #btn-reconcile, #btn-route-ledger, #btn-side-light {
+  cursor: pointer; background: var(--honey); color: #fff; border: none; }
+.ledger-box { max-height: 440px; overflow: auto; border: 1px solid var(--line);
+  border-radius: 10px; background: #fff; padding: 6px 8px; }
+.ledger-table { font-size: .82rem; }
+.ledger-table th { background: #f7ecd0; position: sticky; top: 0; }
+#reconcile-box.recon-bad { background: #fff6f4; border: 1px solid #d9a8a8;
+  color: var(--danger); padding: 10px; border-radius: 10px; }
+.side-light { display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line); background: #fff; }
+.side-light.light-red { border-color: #d9a8a8; background: #fff6f4; }
+.side-light.light-green { border-color: #b9d68a; background: #f4fbe8; }
+.side-light.light-grey { background: #f6f1e6; }
+.light-dot { width: 14px; height: 14px; border-radius: 50%; display: inline-block; flex: none; }
+.light-dot.red { background: #c0392b; box-shadow: 0 0 0 4px rgba(192, 57, 43, .15); }
+.light-dot.green { background: #6b8e23; box-shadow: 0 0 0 4px rgba(107, 142, 35, .15); }
+.light-dot.grey { background: #b7a98c; }

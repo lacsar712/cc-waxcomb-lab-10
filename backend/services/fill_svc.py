@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from db import audit, connect, now_iso
+from services import seal_guard
 
 
 def list_items(limit: int = 200) -> list[dict[str, Any]]:
@@ -115,8 +116,20 @@ def harvest_snapshot(shift_no: str) -> dict[str, Any]:
         adul = conn.execute("SELECT * FROM adulteration_screen WHERE shift_no=? ORDER BY id DESC LIMIT 1", (shift_no,)).fetchone()
         fill = conn.execute("SELECT * FROM fill_batch WHERE shift_no=? ORDER BY id DESC LIMIT 1", (shift_no,)).fetchone()
         label = None
+        sealed_rows: list[Any] = []
+        draft_shadow_rows: list[Any] = []
         if fill:
             label = conn.execute("SELECT * FROM label_seal WHERE fill_no=? ORDER BY id DESC LIMIT 1", (fill["fill_no"],)).fetchone()
+            # 灌装旁灯的封签权威同样认已封存集合，不认最新草稿影子条。
+            sealed_rows = conn.execute(
+                "SELECT * FROM label_seal WHERE fill_no=? AND status=? ORDER BY id",
+                (fill["fill_no"], seal_guard.SEALED),
+            ).fetchall()
+            draft_shadow_rows = conn.execute(
+                "SELECT * FROM label_seal WHERE fill_no=? AND status=? ORDER BY id",
+                (fill["fill_no"], seal_guard.DRAFT),
+            ).fetchall()
+    sealed_label = dict(sealed_rows[-1]) if sealed_rows else None
     return {
         "shift_no": shift_no,
         "hive": dict(hive) if hive else None,
@@ -127,6 +140,56 @@ def harvest_snapshot(shift_no: str) -> dict[str, Any]:
         "adulteration": dict(adul) if adul else None,
         "fill": dict(fill) if fill else None,
         "label": dict(label) if label else None,
+        "sealed_label": sealed_label,
+        "sealed_labels": [dict(r) for r in sealed_rows],
+        "draft_shadows": [dict(r) for r in draft_shadow_rows],
+    }
+
+
+def label_side_light(shift_no: str) -> dict[str, Any]:
+    """灌装批页“灌装旁灯”：标签封签态只报已封存权威。
+
+    指针分栏：fill_no 是 fill_batch 灌装指针，label_no 是 label_seal 封存键，
+    双轨账册与对账显式按此连接，不得对混。
+    """
+    snap = harvest_snapshot(shift_no)
+    fill = snap.get("fill") or {}
+    sealed = snap.get("sealed_label")
+    label = snap.get("label") or {}
+    if sealed:
+        return {
+            "light": "red",
+            "ok": False,
+            "code": seal_guard.REASON_CODE_REVERT,
+            "shift_no": shift_no,
+            "fill_no": fill.get("fill_no") or sealed.get("fill_no"),
+            "label_no": sealed.get("label_no"),
+            "label_status": seal_guard.SEALED,
+            "reason": "灌装旁灯：该灌装指针已挂激光封存标签，禁回改草稿",
+            "draft_shadow_count": len(snap.get("draft_shadows") or []),
+        }
+    if label:
+        return {
+            "light": "green" if str(label.get("status") or "") == seal_guard.DRAFT else "amber",
+            "ok": str(label.get("status") or "") != seal_guard.SEALED,
+            "code": "LABEL_NOT_SEALED",
+            "shift_no": shift_no,
+            "fill_no": fill.get("fill_no") or label.get("fill_no"),
+            "label_no": label.get("label_no"),
+            "label_status": label.get("status"),
+            "reason": "灌装旁灯：尚无正式封存标签",
+            "draft_shadow_count": len(snap.get("draft_shadows") or []),
+        }
+    return {
+        "light": "grey",
+        "ok": True,
+        "code": "NO_LABEL",
+        "shift_no": shift_no,
+        "fill_no": fill.get("fill_no"),
+        "label_no": None,
+        "label_status": None,
+        "reason": "灌装旁灯：该班次未立标签",
+        "draft_shadow_count": 0,
     }
 
 

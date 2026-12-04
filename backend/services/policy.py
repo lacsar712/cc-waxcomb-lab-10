@@ -108,6 +108,16 @@ def can_seal_label(fill_status: str | None, adul_status: str | None, label_statu
     return True, "可封存标签"
 
 
+def can_revert_draft(label_status: str | None, sealed_present: bool = False) -> tuple[bool, str]:
+    """LB-易武-01 链专灯：已封存键（含同灌装下存在正式封存条）禁回改草稿。
+
+    影子草稿条/最新条是草稿都不得把本灯翻绿——权威在正式封存集合。
+    """
+    if sealed_present or label_status == "已封存":
+        return False, "已封存标签禁回改草稿（封签锁定，拒因留标签条并双轨入账）"
+    return True, "无已封存封签，可走解绑草稿轨"
+
+
 def policy_bundle() -> dict[str, Any]:
     return {
         "allowed_status": {k: sorted(v) for k, v in ALLOWED_STATUS.items()},

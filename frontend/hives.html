@@ -10,7 +10,7 @@
   <main class="wax-main">
     <header class="wax-head">
       <h1>蜂群册</h1>
-      <p class="muted">蜂群建档；草稿禁开采蜜班次、禁开水分折射</p>
+      <p class="muted">蜂群建档；草稿禁开采蜜班次、禁开水分折射；LB-易武-01 已封存键的回改拒因写入蜂群切流账册</p>
       <p id="session-banner" class="muted">加载会话…</p>
     </header>
     <div id="flash-bar" class="flash hidden"></div>
@@ -35,9 +35,17 @@
       <p class="muted">主链：蜂群册 → 采蜜班次 → 巢脾抽检 → 摇蜜落桶 → 水分折射 → 掺假筛查 → 灌装批 → 标签封存</p>
     </section>
     <section class="card">
+      <div class="card-head">
+        <h2>蜂群切流账册 · 已封存键分流（只读）</h2>
+        <button type="button" id="btn-route-ledger">刷新账册</button>
+      </div>
+      <p class="muted">已封存标签键（如 LB-易武-01）写入本账册并对拒回刷逐次留痕；封存键 <span class="mono">label_no</span> 与灌装指针 <span class="mono">fill_no</span> 分列，不与 fill_svc 灌装指针对混。</p>
+      <div id="route-ledger" class="ledger-box">加载中…</div>
+    </section>
+    <section class="card">
       <h2>班次联读</h2>
       <div class="row">
-        <label>采蜜班次号<input id="cross-shift" placeholder="例如 SH-梅林01" /></label>
+        <label>采蜜班次号<input id="cross-shift" placeholder="例如 SH-易武-01" /></label>
         <button type="button" id="btn-cross">联读</button>
       </div>
       <pre id="cross-out" class="mono"></pre>

@@ -1,8 +1,13 @@
 # -*- coding: utf-8 -*-
-"""班次联读闸：跨表只读拼装，不替代各工序写口。"""
+"""班次联读闸：跨表只读拼装，不替代各工序写口。
+
+LB-易武-01 封签回改链：本闸同时持有“同窗锁”原语与蜂群切流账册读取口，
+联读快照的封签灯以 label_seal 已封存集合为权威，影子草稿条不得翻绿。
+"""
 from __future__ import annotations
 from typing import Any
 from db import connect
+from services import seal_guard
 from services.wax_rules import readiness_from_snapshot
 
 
@@ -33,11 +38,24 @@ def snapshot(shift_no: str) -> dict[str, Any]:
             "SELECT * FROM fill_batch WHERE shift_no=? ORDER BY id DESC LIMIT 1", (shift_no,)
         ).fetchone()
         label = None
+        sealed_rows: list[Any] = []
+        draft_shadow_rows: list[Any] = []
         if fill:
             label = conn.execute(
                 "SELECT * FROM label_seal WHERE fill_no=? ORDER BY id DESC LIMIT 1",
                 (fill["fill_no"],),
             ).fetchone()
+            # 权威：正式已封存集合（可能含多条；最新一条作为封存代表）。
+            sealed_rows = conn.execute(
+                "SELECT * FROM label_seal WHERE fill_no=? AND status=? ORDER BY id",
+                (fill["fill_no"], seal_guard.SEALED),
+            ).fetchall()
+            # 对裂/偷回的草稿条单独剔出，绝不参与封签灯权威。
+            draft_shadow_rows = conn.execute(
+                "SELECT * FROM label_seal WHERE fill_no=? AND status=? ORDER BY id",
+                (fill["fill_no"], seal_guard.DRAFT),
+            ).fetchall()
+    sealed_label = dict(sealed_rows[-1]) if sealed_rows else None
     snap = {
         "shift_no": shift_no,
         "hive": dict(hive) if hive else None,
@@ -48,9 +66,89 @@ def snapshot(shift_no: str) -> dict[str, Any]:
         "adulteration": dict(adul) if adul else None,
         "fill": dict(fill) if fill else None,
         "label": dict(label) if label else None,
+        "sealed_label": sealed_label,
+        "sealed_labels": [dict(r) for r in sealed_rows],
+        "draft_shadows": [dict(r) for r in draft_shadow_rows],
     }
     snap["readiness"] = readiness_from_snapshot(snap)
     return snap
+
+
+def seal_light(shift_no: str) -> dict[str, Any]:
+    """联读席“封签/回改”旁灯：红=已封存禁回改；绿=无封签草稿可走解绑轨；灰=无标签。"""
+    snap = snapshot(shift_no)
+    sealed = snap.get("sealed_label")
+    label = snap.get("label") or {}
+    fill = snap.get("fill") or {}
+    if sealed:
+        return {
+            "light": "red",
+            "ok": False,
+            "code": seal_guard.REASON_CODE_REVERT,
+            "shift_no": shift_no,
+            "label_no": sealed.get("label_no"),
+            "fill_no": sealed.get("fill_no"),
+            "reason": "已封存标签禁回改草稿；封存集合为权威，草稿影子条不得翻绿",
+            "draft_shadow_count": len(snap.get("draft_shadows") or []),
+            "summary_zh": snap["readiness"].get("summary_zh"),
+        }
+    if label and str(label.get("status") or "") == seal_guard.DRAFT:
+        return {
+            "light": "green",
+            "ok": True,
+            "code": "DRAFT_UNBINDABLE",
+            "shift_no": shift_no,
+            "label_no": label.get("label_no"),
+            "fill_no": label.get("fill_no") or fill.get("fill_no"),
+            "reason": "无正式封存封签，可走解绑草稿轨",
+            "draft_shadow_count": len(snap.get("draft_shadows") or []),
+            "summary_zh": snap["readiness"].get("summary_zh"),
+        }
+    return {
+        "light": "grey",
+        "ok": True,
+        "code": "NO_LABEL",
+        "shift_no": shift_no,
+        "label_no": None,
+        "fill_no": fill.get("fill_no"),
+        "reason": "该班次尚无标签条",
+        "draft_shadow_count": 0,
+        "summary_zh": snap["readiness"].get("summary_zh"),
+    }
+
+
+# ---------------------------------------------------------------------------
+# 同窗锁（hive_gate 同窗锁口；委托 seal_guard 的 DB 原子锁）
+# ---------------------------------------------------------------------------
+
+def revert_lock_key(label_no: str) -> str:
+    return seal_guard.revert_lock_key(str(label_no))
+
+
+def acquire_window_lock(lock_key: str, actor: str = "联读席", session_id: str | None = None,
+                         ttl_seconds: int = 120) -> str | None:
+    return seal_guard.acquire_window_lock(lock_key, actor=actor, session_id=session_id,
+                                          ttl_seconds=ttl_seconds)
+
+
+def release_window_lock(lock_key: str, token: str | None = None) -> bool:
+    return seal_guard.release_window_lock(lock_key, token)
+
+
+# ---------------------------------------------------------------------------
+# 蜂群切流账册 / 蜜仓解封审计 / 跨表对账 读取口
+# ---------------------------------------------------------------------------
+
+def route_ledger(limit: int = 200) -> list[dict[str, Any]]:
+    return seal_guard.list_route_ledger(limit)
+
+
+def unseal_audit(limit: int = 200) -> list[dict[str, Any]]:
+    return seal_guard.list_unseal_audit(limit=limit)
+
+
+def reconcile() -> dict[str, Any]:
+    return seal_guard.reconcile()
 
 
 def triage() -> dict[str, Any]:

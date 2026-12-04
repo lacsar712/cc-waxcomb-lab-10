@@ -77,6 +77,39 @@ def seed_data() -> None:
             "INSERT INTO label_seal(label_no, fill_no, batch_code, status, note, actor, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)",
             ("LB-02", "FL-01", "WX-DRAFT", "草稿", "seed", "seed", ts, ts),
         )
+        # LB-易武-01：任务主夹具，沿主链逐页齐备后由激光封存封签（本链只拦它回改草稿）。
+        conn.execute(
+            "INSERT INTO hive_registry(hive_no, yard, frames, status, note, actor, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)",
+            ("HV-易武-01", "易武茶山", 30.0, "正式", "LB-易武-01 封签主群", "seed", ts, ts),
+        )
+        conn.execute(
+            "INSERT INTO harvest_shift(shift_no, hive_no, target_baum, status, note, actor, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)",
+            ("SH-易武-01", "HV-易武-01", 42.5, "已收工", "易武班次", "seed", ts, ts),
+        )
+        conn.execute(
+            "INSERT INTO comb_sample(sample_no, shift_no, cells_pct, status, note, actor, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)",
+            ("CB-易武-01", "SH-易武-01", 88.0, "已抽", "易武巢脾抽检合格", "seed", ts, ts),
+        )
+        conn.execute(
+            "INSERT INTO extract_batch(extract_no, shift_no, kg, gap_hours, status, note, actor, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)",
+            ("EX-易武-01", "SH-易武-01", 96.0, 96.0, "已落桶", "易武摇蜜落桶", "seed", ts, ts),
+        )
+        conn.execute(
+            "INSERT INTO moisture_refract(refract_no, shift_no, brix, status, note, actor, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)",
+            ("MR-易武-01", "SH-易武-01", 18.6, "已测", "易武水分折射达标", "seed", ts, ts),
+        )
+        conn.execute(
+            "INSERT INTO adulteration_screen(screen_no, shift_no, flag, status, note, actor, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)",
+            ("AD-易武-01", "SH-易武-01", "无异常", "已清", "易武掺假筛查已清", "seed", ts, ts),
+        )
+        conn.execute(
+            "INSERT INTO fill_batch(fill_no, shift_no, liters, status, note, actor, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)",
+            ("FL-易武-01", "SH-易武-01", 430.0, "已完成", "易武灌装批完成", "seed", ts, ts),
+        )
+        conn.execute(
+            "INSERT INTO label_seal(label_no, fill_no, batch_code, status, note, actor, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)",
+            ("LB-易武-01", "FL-易武-01", "YW-2026-YIWU-01", "已封存", "激光封存 LB-易武-01", "seed", ts, ts),
+        )
         conn.commit()
 
 

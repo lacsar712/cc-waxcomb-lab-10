@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from db import audit, connect, now_iso
+from services import seal_guard
 
 
 def list_items(limit: int = 200) -> list[dict[str, Any]]:
@@ -33,6 +34,20 @@ def create_item(payload: dict[str, Any], actor: str) -> dict[str, Any]:
     if data.get("status") in (None, ""):
         raise ValueError("status不能为空")
 
+    # LB-易武-01 链铁律：已封存键（同 label_no 或同 fill_no 已有正式封存条）
+    # 禁止再写任何标签条——尤其禁止借“新建草稿”偷回影子、叠双份草稿行。
+    blocked_sealed = seal_guard.find_blocking_sealed(
+        label_no=data.get("label_no"), fill_no=data.get("fill_no")
+    )
+    if blocked_sealed is not None:
+        info = seal_guard.record_shadow_create_attempt(dict(data), blocked_sealed, actor=actor)
+        raise seal_guard.SealedRevertBlocked(
+            seal_guard.canonical_revert_reason(str(blocked_sealed.get("label_no") or "")),
+            reason_code=seal_guard.REASON_CODE_SHADOW,
+            label_no=str(blocked_sealed.get("label_no") or ""),
+            fill_no=str(blocked_sealed.get("fill_no") or ""),
+            ref=info,
+        )
 
     data["created_at"] = now_iso()
     data["updated_at"] = now_iso()
@@ -63,6 +78,19 @@ def update_status(item_id: int, status: str, actor: str) -> dict[str, Any]:
     old = get_item(item_id)
     if not old:
         raise ValueError("记录不存在")
+    # 本链唯一硬拦：已封存 → 草稿（回改草稿/解绑回刷）。
+    # 先把拒因留到标签条并双轨入账，再抛领域异常（HTTP 映射 409）。
+    if str(old.get("status")) == seal_guard.SEALED and str(status) == seal_guard.DRAFT:
+        info = seal_guard.record_revert_attempt(
+            old, actor=actor, channel="label_status"
+        )
+        raise seal_guard.SealedRevertBlocked(
+            seal_guard.canonical_revert_reason(str(old.get("label_no") or "")),
+            reason_code=seal_guard.REASON_CODE_REVERT,
+            label_no=str(old.get("label_no") or ""),
+            fill_no=str(old.get("fill_no") or ""),
+            ref=info,
+        )
     with connect() as conn:
         conn.execute(
             "UPDATE label_seal SET status=?, updated_at=? WHERE id=?",
@@ -74,6 +102,51 @@ def update_status(item_id: int, status: str, actor: str) -> dict[str, Any]:
     if not item:
         raise ValueError("记录不存在")
     return item
+
+
+def revert_to_draft(
+    item_id: int,
+    actor: str,
+    session_id: str | None = None,
+    reason: str | None = None,
+) -> dict[str, Any]:
+    """联读席“回改草稿 / 解绑草稿”专用解绑口（hive_gate 同窗锁 + 双轨账册）。
+
+    已封存条：拦截、拒因留条、账册分流并抛 SealedRevertBlocked（不会改状态）。
+    非封存条：委托普通状态通道转到草稿。
+    """
+    old = get_item(item_id)
+    if not old:
+        raise ValueError("记录不存在")
+    if str(old.get("status")) != seal_guard.SEALED:
+        return update_status(item_id, seal_guard.DRAFT, actor)
+    canonical = seal_guard.canonical_revert_reason(str(old.get("label_no") or ""))
+    # reason 仅为联读席操作说明：记账时进 note/detail，系统拒因与异常文案一律用 canonical。
+    info = seal_guard.record_revert_attempt(
+        old, actor=actor, session_id=session_id, channel="revert-draft", reason=reason
+    )
+    raise seal_guard.SealedRevertBlocked(
+        canonical,
+        reason_code=seal_guard.REASON_CODE_REVERT,
+        label_no=str(old.get("label_no") or ""),
+        fill_no=str(old.get("fill_no") or ""),
+        ref=info,
+    )
+
+
+def list_sealed(limit: int = 500) -> list[dict[str, Any]]:
+    """标签封存页的正式已封存集合（草稿解绑轨一律剔出）。"""
+    return seal_guard.list_sealed_rows(limit)
+
+
+def list_unbind_track(limit: int = 500) -> list[dict[str, Any]]:
+    """蜜仓解封审计中的现行走解绑草稿轨记录。"""
+    return seal_guard.list_unseal_audit(track="unbind_draft", limit=limit)
+
+
+def list_archive(limit: int = 200) -> list[dict[str, Any]]:
+    """旁层只读归档快照清单。"""
+    return seal_guard.list_archive_snapshots(limit)
 
 
 def search_keyword(kw: str) -> list[dict[str, Any]]:

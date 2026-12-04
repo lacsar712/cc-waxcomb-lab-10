@@ -10,7 +10,7 @@
   <main class="wax-main">
     <header class="wax-head">
       <h1>灌装批</h1>
-      <p class="muted">灌装批；未灌装禁打标签；已出库禁回退待灌</p>
+      <p class="muted">灌装批；未灌装禁打标签；已出库禁回退待灌。LB-易武-01 已封存键在灌装侧点旁灯必须为红，不得把封存涂成可解绑草稿绿</p>
       <p id="session-banner" class="muted">加载会话…</p>
     </header>
     <div id="flash-bar" class="flash hidden"></div>
@@ -35,9 +35,23 @@
       <p class="muted">主链：蜂群册 → 采蜜班次 → 巢脾抽检 → 摇蜜落桶 → 水分折射 → 掺假筛查 → 灌装批 → 标签封存</p>
     </section>
     <section class="card">
+      <div class="card-head">
+        <h2>灌装旁灯 · 封存裁定（fill_svc）</h2>
+        <button type="button" id="btn-side-light">点亮旁灯</button>
+      </div>
+      <div class="row">
+        <label>采蜜班次号<input id="side-shift" value="SH-易武-01" /></label>
+      </div>
+      <div id="side-light-box" class="side-light light-grey" style="margin-top:10px">
+        <span class="light-dot grey"></span>
+        <span class="muted">点击“点亮旁灯”：读取该班次灌装指针下的标签权威态；存在已封存键时旁灯为红（禁回改草稿），封存键与灌装指针分列显示。</span>
+      </div>
+      <pre id="side-light-raw" class="mono"></pre>
+    </section>
+    <section class="card">
       <h2>班次联读</h2>
       <div class="row">
-        <label>采蜜班次号<input id="cross-shift" placeholder="例如 SH-梅林01" /></label>
+        <label>采蜜班次号<input id="cross-shift" placeholder="例如 SH-易武-01" /></label>
         <button type="button" id="btn-cross">联读</button>
       </div>
       <pre id="cross-out" class="mono"></pre>

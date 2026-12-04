@@ -69,6 +69,14 @@ def create_app():
         config.add_route("api_sum_labels", "/api/labels/summary")
         config.add_route("api_create_labels", "/api/labels")
         config.add_route("api_status_labels", "/api/labels/{item_id}/status")
+        config.add_route("api_labels_sealed", "/api/labels/sealed")
+        config.add_route("api_labels_unbind_track", "/api/labels/unbind-track")
+        config.add_route("api_labels_archive", "/api/labels/archive")
+        config.add_route("api_labels_revert_draft", "/api/labels/{item_id}/revert-draft")
+        config.add_route("api_gate_route_ledger", "/api/gate/route-ledger")
+        config.add_route("api_gate_unseal_audit", "/api/gate/unseal-audit")
+        config.add_route("api_gate_reconcile", "/api/gate/reconcile")
+        config.add_route("api_fill_side_light", "/api/fills/side-light")
         config.add_static_view("static", path=str(FRONTEND), cache_max_age=3600)
         config.add_renderer("json", JSON(ensure_ascii=False))
 
@@ -143,7 +151,7 @@ def create_app():
                 request.response.status = 400
                 return {"error": str(e)}
             return {"item": item}
-        config.add_view(_create_hives, route_name="api_create_hives", request_method="POST", renderer="json")
+        config.add_view(_create_hives, route_name="api_list_hives", request_method="POST", renderer="json")
 
         def _status_hives(request):
             u = require_write(request)
@@ -180,7 +188,7 @@ def create_app():
                 request.response.status = 400
                 return {"error": str(e)}
             return {"item": item}
-        config.add_view(_create_harvests, route_name="api_create_harvests", request_method="POST", renderer="json")
+        config.add_view(_create_harvests, route_name="api_list_harvests", request_method="POST", renderer="json")
 
         def _status_harvests(request):
             u = require_write(request)
@@ -217,7 +225,7 @@ def create_app():
                 request.response.status = 400
                 return {"error": str(e)}
             return {"item": item}
-        config.add_view(_create_combs, route_name="api_create_combs", request_method="POST", renderer="json")
+        config.add_view(_create_combs, route_name="api_list_combs", request_method="POST", renderer="json")
 
         def _status_combs(request):
             u = require_write(request)
@@ -254,7 +262,7 @@ def create_app():
                 request.response.status = 400
                 return {"error": str(e)}
             return {"item": item}
-        config.add_view(_create_extracts, route_name="api_create_extracts", request_method="POST", renderer="json")
+        config.add_view(_create_extracts, route_name="api_list_extracts", request_method="POST", renderer="json")
 
         def _status_extracts(request):
             u = require_write(request)
@@ -291,7 +299,7 @@ def create_app():
                 request.response.status = 400
                 return {"error": str(e)}
             return {"item": item}
-        config.add_view(_create_moistures, route_name="api_create_moistures", request_method="POST", renderer="json")
+        config.add_view(_create_moistures, route_name="api_list_moistures", request_method="POST", renderer="json")
 
         def _status_moistures(request):
             u = require_write(request)
@@ -328,7 +336,7 @@ def create_app():
                 request.response.status = 400
                 return {"error": str(e)}
             return {"item": item}
-        config.add_view(_create_adulterations, route_name="api_create_adulterations", request_method="POST", renderer="json")
+        config.add_view(_create_adulterations, route_name="api_list_adulterations", request_method="POST", renderer="json")
 
         def _status_adulterations(request):
             u = require_write(request)
@@ -365,7 +373,7 @@ def create_app():
                 request.response.status = 400
                 return {"error": str(e)}
             return {"item": item}
-        config.add_view(_create_fills, route_name="api_create_fills", request_method="POST", renderer="json")
+        config.add_view(_create_fills, route_name="api_list_fills", request_method="POST", renderer="json")
 
         def _status_fills(request):
             u = require_write(request)
@@ -395,27 +403,99 @@ def create_app():
         def _create_labels(request):
             u = require_write(request)
             from services import label_svc as svc
+            from services.seal_guard import SealedRevertBlocked
             body = request.json_body if isinstance(request.json_body, dict) else {}
             try:
                 item = svc.create_item(body, u["username"])
+            except SealedRevertBlocked as e:
+                request.response.status = 409
+                return {"error": str(e), "reason_code": e.reason_code,
+                        "label_no": e.label_no, "fill_no": e.fill_no, "ref": e.ref}
             except ValueError as e:
                 request.response.status = 400
                 return {"error": str(e)}
             return {"item": item}
-        config.add_view(_create_labels, route_name="api_create_labels", request_method="POST", renderer="json")
+        config.add_view(_create_labels, route_name="api_list_labels", request_method="POST", renderer="json")
 
         def _status_labels(request):
             u = require_write(request)
-            from services import label_svc as svc
+            from services import label_svc
+            from services.seal_guard import SealedRevertBlocked
             item_id = int(request.matchdict["item_id"])
             body = request.json_body if isinstance(request.json_body, dict) else {}
             try:
-                item = svc.update_status(item_id, str(body.get("status") or ""), u["username"])
+                item = label_svc.update_status(item_id, str(body.get("status") or ""), u["username"])
+            except SealedRevertBlocked as e:
+                request.response.status = 409
+                return {"error": str(e), "reason_code": e.reason_code,
+                        "label_no": e.label_no, "fill_no": e.fill_no, "ref": e.ref}
             except ValueError as e:
                 request.response.status = 400
                 return {"error": str(e)}
             return {"item": item}
         config.add_view(_status_labels, route_name="api_status_labels", request_method="POST", renderer="json")
+
+        def _labels_sealed(request):
+            require_login(request)
+            from services import label_svc
+            return {"items": label_svc.list_sealed()}
+        config.add_view(_labels_sealed, route_name="api_labels_sealed", request_method="GET", renderer="json")
+
+        def _labels_unbind_track(request):
+            require_login(request)
+            from services import label_svc
+            return {"items": label_svc.list_unbind_track()}
+        config.add_view(_labels_unbind_track, route_name="api_labels_unbind_track", request_method="GET", renderer="json")
+
+        def _labels_archive(request):
+            require_login(request)
+            from services import label_svc
+            return {"items": label_svc.list_archive()}
+        config.add_view(_labels_archive, route_name="api_labels_archive", request_method="GET", renderer="json")
+
+        def _labels_revert_draft(request):
+            u = require_write(request)
+            from services import label_svc
+            from services.seal_guard import SealedRevertBlocked
+            item_id = int(request.matchdict["item_id"])
+            body = request.json_body if isinstance(request.json_body, dict) else {}
+            try:
+                item = label_svc.revert_to_draft(
+                    item_id,
+                    u["username"],
+                    session_id=str(body.get("session_id") or "") or None,
+                    reason=str(body.get("reason") or "") or None,
+                )
+            except SealedRevertBlocked as e:
+                request.response.status = 409
+                return {"error": str(e), "reason_code": e.reason_code,
+                        "label_no": e.label_no, "fill_no": e.fill_no, "ref": e.ref}
+            except ValueError as e:
+                request.response.status = 400
+                return {"error": str(e)}
+            return {"item": item}
+        config.add_view(_labels_revert_draft, route_name="api_labels_revert_draft", request_method="POST", renderer="json")
+
+        def _gate_route_ledger(request):
+            require_login(request)
+            return {"items": hive_gate.route_ledger()}
+        config.add_view(_gate_route_ledger, route_name="api_gate_route_ledger", request_method="GET", renderer="json")
+
+        def _gate_unseal_audit(request):
+            require_login(request)
+            return {"items": hive_gate.unseal_audit()}
+        config.add_view(_gate_unseal_audit, route_name="api_gate_unseal_audit", request_method="GET", renderer="json")
+
+        def _gate_reconcile(request):
+            require_login(request)
+            return hive_gate.reconcile()
+        config.add_view(_gate_reconcile, route_name="api_gate_reconcile", request_method="GET", renderer="json")
+
+        def _fill_side_light(request):
+            require_login(request)
+            from services import fill_svc
+            return fill_svc.label_side_light(str(request.params.get("shift_no") or ""))
+        config.add_view(_fill_side_light, route_name="api_fill_side_light", request_method="GET", renderer="json")
 
 
         def _page_hives(request):

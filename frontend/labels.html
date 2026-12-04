@@ -10,24 +10,44 @@
   <main class="wax-main">
     <header class="wax-head">
       <h1>标签封存</h1>
-      <p class="muted">标签封存；草稿不得冒充已封存；已封存禁回改草稿</p>
+      <p class="muted">LB-易武-01 已激光封存；封存页只读已封存集合，已封存禁回改草稿，拒因留标签条，同窗回改不双写</p>
       <p id="session-banner" class="muted">加载会话…</p>
     </header>
     <div id="flash-bar" class="flash hidden"></div>
     <section class="card">
-      <div class="card-head"><h2>蜂场数据</h2><button type="button" id="btn-refresh">刷新</button></div>
+      <div class="card-head">
+        <h2>标签封存集合（正式已封存 · 只读）</h2>
+        <button type="button" id="btn-refresh">刷新</button>
+      </div>
+      <p class="muted">本页只列 <span class="chip ok">已封存</span> 正式封签；草稿解绑走下方审计轨，不与正式封存集合混页。</p>
       <div id="data-table"></div>
     </section>
     <section class="card">
       <h2>本工序写入</h2>
       <form id="action-form" class="grid-form" data-write-only>
-        <label>标签号<input name="label_no" type="text" required /></label>
-        <label>灌装号<input name="fill_no" type="text" required /></label>
+        <label>标签号<input name="label_no" type="text" required placeholder="例如 LB-新标签" /></label>
+        <label>灌装号<input name="fill_no" type="text" required placeholder="例如 FL-新批" /></label>
         <label>批次码<input name="batch_code" type="text" required /></label>
-        <label>状态<input name="status" type="text" required /></label>
+        <label>状态<input name="status" type="text" required value="草稿" /></label>
         <label>备注<input name="note" type="text" /></label>
         <button type="submit" data-write-only>提交写入</button>
       </form>
+      <p class="muted">提示：向已挂封存标签的灌装指针再写草稿（影子条）会被本链拒绝并留痕。</p>
+    </section>
+    <section class="card">
+      <div class="card-head">
+        <h2>解绑草稿轨 · 蜜仓解封审计（双轨分流）</h2>
+        <button type="button" id="btn-refresh-track">刷新账册</button>
+      </div>
+      <p class="muted"><span class="chip warn">unbind_draft</span> 现行走解绑草稿意图轨（只留账，不写 label_seal 草稿条）；<span class="chip ok">archive_snapshot</span> 旁层装订只读归档快照。</p>
+      <div id="unbind-track" class="ledger-box">加载中…</div>
+    </section>
+    <section class="card">
+      <div class="card-head">
+        <h2>蜜仓侧跨表账实对账</h2>
+        <button type="button" id="btn-reconcile">对账</button>
+      </div>
+      <pre id="reconcile-box" class="mono">点击“对账”核对封存集合 / 灌装指针 / 双轨账册。</pre>
     </section>
     <section class="card">
       <h2>工序汇总</h2>
@@ -37,7 +57,7 @@
     <section class="card">
       <h2>班次联读</h2>
       <div class="row">
-        <label>采蜜班次号<input id="cross-shift" placeholder="例如 SH-梅林01" /></label>
+        <label>采蜜班次号<input id="cross-shift" placeholder="例如 SH-易武-01" /></label>
         <button type="button" id="btn-cross">联读</button>
       </div>
       <pre id="cross-out" class="mono"></pre>

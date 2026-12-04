@@ -8,6 +8,7 @@ from services.policy import (
     can_open_fill,
     can_open_harvest,
     can_refract,
+    can_revert_draft,
     can_sample_comb,
     can_screen_adulteration,
     can_seal_label,
@@ -29,6 +30,9 @@ def readiness_from_snapshot(snap: dict[str, Any]) -> dict[str, Any]:
     adul = snap.get("adulteration") or {}
     fill = snap.get("fill") or {}
     label = snap.get("label") or {}
+    # 假绿防线：封签权威取自“已封存集合”，而非同灌装下最新一条（可能是对裂/影子草稿）。
+    sealed_label = snap.get("sealed_label") or {}
+    label_authority = sealed_label if sealed_label else label
 
     checks: list[dict[str, Any]] = []
     harv_ok, harv_msg = can_open_harvest(_st(hive))
@@ -55,8 +59,11 @@ def readiness_from_snapshot(snap: dict[str, Any]) -> dict[str, Any]:
     )
     checks.append({"code": "fill", "title": "可否灌装", "ok": fill_ok, "detail": fill_msg})
 
-    seal_ok, seal_msg = can_seal_label(_st(fill), _st(adul), _st(label))
+    seal_ok, seal_msg = can_seal_label(_st(fill), _st(adul), _st(label_authority))
     checks.append({"code": "seal_label", "title": "可否封标签", "ok": seal_ok, "detail": seal_msg})
+
+    revert_ok, revert_msg = can_revert_draft(_st(label_authority), bool(sealed_label))
+    checks.append({"code": "revert_draft", "title": "可否回改草稿", "ok": revert_ok, "detail": revert_msg})
 
     checks.append({
         "code": "extract_gap",
